@@ -1,0 +1,7 @@
+landing/*
+!landing/.gitkeep
+.env
+.venv/
+__pycache__/
+*.pyc
+databricks.env

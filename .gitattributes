@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.csv eol=lf
+*.sql eol=lf
+*.py eol=lf

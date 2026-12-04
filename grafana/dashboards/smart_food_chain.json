@@ -1,0 +1,829 @@
+{
+ "uid": "smart-food-chain",
+ "title": "Smart Food Chain - Supervision temps réel",
+ "tags": [
+  "spark",
+  "kafka",
+  "cold-chain"
+ ],
+ "timezone": "utc",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "5s",
+ "time": {
+  "from": "now-30m",
+  "to": "now"
+ },
+ "editable": true,
+ "panels": [
+  {
+   "id": 1,
+   "type": "table",
+   "title": "État des véhicules (niveau le plus élevé retenu)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT vehicle_id, product_name AS produit, ROUND(temperature::numeric,1) AS temperature, t_min, t_max, status_label AS statut, last_seen FROM v_vehicle_status ORDER BY vehicle_id"
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "statut"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "CRITIQUE": {
+            "color": "red",
+            "index": 0,
+            "text": "CRITIQUE"
+           },
+           "AVERTISSEMENT": {
+            "color": "orange",
+            "index": 1,
+            "text": "AVERTISSEMENT"
+           },
+           "INFORMATION": {
+            "color": "blue",
+            "index": 2,
+            "text": "INFORMATION"
+           },
+           "NORMAL": {
+            "color": "green",
+            "index": 3,
+            "text": "NORMAL"
+           },
+           "ACTIVE": {
+            "color": "red",
+            "index": 4,
+            "text": "ACTIVE"
+           },
+           "CLOSED": {
+            "color": "green",
+            "index": 5,
+            "text": "CLOSED"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 2,
+   "type": "geomap",
+   "title": "Positions GPS (30 dernières minutes, couleur = gravité)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT g.vehicle_id, g.lat, g.lon, COALESCE(s.max_sev,0) AS max_sev FROM gps_positions g LEFT JOIN v_vehicle_status s ON s.vehicle_id=g.vehicle_id WHERE g.event_time > (now() at time zone 'utc') - interval '30 minutes'"
+    }
+   ],
+   "options": {
+    "view": {
+     "id": "coords",
+     "lat": 35.5,
+     "lon": 10.2,
+     "zoom": 6,
+     "allLayers": true
+    },
+    "controls": {
+     "showZoom": true,
+     "mouseWheelZoom": true,
+     "showAttribution": true
+    },
+    "basemap": {
+     "type": "osm-standard",
+     "name": "Basemap"
+    },
+    "layers": [
+     {
+      "type": "markers",
+      "name": "Positions",
+      "config": {
+       "showLegend": true,
+       "style": {
+        "size": {
+         "fixed": 5,
+         "min": 2,
+         "max": 10
+        },
+        "color": {
+         "field": "max_sev",
+         "fixed": "dark-green"
+        },
+        "symbol": {
+         "fixed": "img/icons/marker/circle.svg",
+         "mode": "fixed"
+        },
+        "opacity": 0.8
+       }
+      },
+      "location": {
+       "mode": "coords",
+       "latitude": "lat",
+       "longitude": "lon"
+      },
+      "tooltip": true
+     }
+    ],
+    "tooltip": {
+     "mode": "details"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "blue",
+        "value": 1
+       },
+       {
+        "color": "orange",
+        "value": 2
+       },
+       {
+        "color": "red",
+        "value": 3
+       }
+      ]
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 3,
+   "type": "timeseries",
+   "title": "Température par véhicule (moyenne sur l'intervalle)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 24,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT $__timeGroupAlias(event_time,$__interval), vehicle_id AS metric, avg(temperature) AS value FROM measurements WHERE $__timeFilter(event_time) GROUP BY 1,2 ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "custom": {
+      "lineWidth": 1,
+      "spanNulls": true,
+      "showPoints": "never"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 4,
+   "type": "table",
+   "title": "Dernières alertes de session",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT severity AS gravite, status AS statut, vehicle_id, shipment_id, event_type AS type, opened_at, closed_at, duration_sec, max_deviation, details FROM alerts ORDER BY opened_at DESC LIMIT 100"
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "gravite"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "CRITIQUE": {
+            "color": "red",
+            "index": 0,
+            "text": "CRITIQUE"
+           },
+           "AVERTISSEMENT": {
+            "color": "orange",
+            "index": 1,
+            "text": "AVERTISSEMENT"
+           },
+           "INFORMATION": {
+            "color": "blue",
+            "index": 2,
+            "text": "INFORMATION"
+           },
+           "NORMAL": {
+            "color": "green",
+            "index": 3,
+            "text": "NORMAL"
+           },
+           "ACTIVE": {
+            "color": "red",
+            "index": 4,
+            "text": "ACTIVE"
+           },
+           "CLOSED": {
+            "color": "green",
+            "index": 5,
+            "text": "CLOSED"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 5,
+   "type": "table",
+   "title": "Expéditions à risque (durée cumulée hors plage)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT risk_label AS risque, shipment_id, vehicle_id, product_name AS produit, exposure_min, tolerance_min, tolerance_pct AS pct_tolerance FROM v_shipment_risk ORDER BY tolerance_pct DESC"
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "risque"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "CRITIQUE": {
+            "color": "red",
+            "index": 0,
+            "text": "CRITIQUE"
+           },
+           "AVERTISSEMENT": {
+            "color": "orange",
+            "index": 1,
+            "text": "AVERTISSEMENT"
+           },
+           "INFORMATION": {
+            "color": "blue",
+            "index": 2,
+            "text": "INFORMATION"
+           },
+           "NORMAL": {
+            "color": "green",
+            "index": 3,
+            "text": "NORMAL"
+           },
+           "ACTIVE": {
+            "color": "red",
+            "index": 4,
+            "text": "ACTIVE"
+           },
+           "CLOSED": {
+            "color": "green",
+            "index": 5,
+            "text": "CLOSED"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "Moyenne glissante 5 min (fenêtre glissante Spark, pas 1 min)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT window_end AS time, vehicle_id AS metric, avg_temp AS value FROM window_stats WHERE $__timeFilter(window_end) ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "custom": {
+      "lineWidth": 1,
+      "spanNulls": true,
+      "showPoints": "never"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 7,
+   "type": "table",
+   "title": "Historique des alertes (100 dernières)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 23,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT severity AS gravite, status AS statut, vehicle_id, event_type AS type, opened_at, closed_at, details FROM alerts ORDER BY opened_at DESC LIMIT 100"
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "gravite"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "CRITIQUE": {
+            "color": "red",
+            "index": 0,
+            "text": "CRITIQUE"
+           },
+           "AVERTISSEMENT": {
+            "color": "orange",
+            "index": 1,
+            "text": "AVERTISSEMENT"
+           },
+           "INFORMATION": {
+            "color": "blue",
+            "index": 2,
+            "text": "INFORMATION"
+           },
+           "NORMAL": {
+            "color": "green",
+            "index": 3,
+            "text": "NORMAL"
+           },
+           "ACTIVE": {
+            "color": "red",
+            "index": 4,
+            "text": "ACTIVE"
+           },
+           "CLOSED": {
+            "color": "green",
+            "index": 5,
+            "text": "CLOSED"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "statut"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "CRITIQUE": {
+            "color": "red",
+            "index": 0,
+            "text": "CRITIQUE"
+           },
+           "AVERTISSEMENT": {
+            "color": "orange",
+            "index": 1,
+            "text": "AVERTISSEMENT"
+           },
+           "INFORMATION": {
+            "color": "blue",
+            "index": 2,
+            "text": "INFORMATION"
+           },
+           "NORMAL": {
+            "color": "green",
+            "index": 3,
+            "text": "NORMAL"
+           },
+           "ACTIVE": {
+            "color": "red",
+            "index": 4,
+            "text": "ACTIVE"
+           },
+           "CLOSED": {
+            "color": "green",
+            "index": 5,
+            "text": "CLOSED"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": 8,
+   "type": "timeseries",
+   "title": "Monitoring - débit de traitement (lignes/s) par requête",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 31,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT $__timeGroupAlias(ts,$__interval), query_name AS metric, avg(processed_rows_per_sec) AS value FROM stream_metrics WHERE $__timeFilter(ts) AND processed_rows_per_sec IS NOT NULL GROUP BY 1,2 ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "spanNulls": true,
+      "showPoints": "never"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "Monitoring - latence bout en bout (s) et durée de micro-batch (ms)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 31,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT $__timeGroupAlias(ts,$__interval), 'latence_e2e_s' AS metric, avg(avg_latency_sec) AS value FROM stream_metrics WHERE $__timeFilter(ts) AND avg_latency_sec IS NOT NULL GROUP BY 1 ORDER BY 1"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT $__timeGroupAlias(ts,$__interval), query_name || '_ms' AS metric, avg(duration_ms) AS value FROM stream_metrics WHERE $__timeFilter(ts) AND duration_ms IS NOT NULL GROUP BY 1,2 ORDER BY 1"
+    }
+   ],
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "spanNulls": true,
+      "showPoints": "never"
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 10,
+   "type": "table",
+   "title": "Monitoring - état Spark et lignes ignorées par le watermark (données trop tardives)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 39,
+    "w": 24,
+    "h": 6
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT query_name, MAX(ts) AS derniere_maj, MAX(batch_id) AS dernier_batch, SUM(input_rows) AS lignes_lues, MAX(state_rows) AS lignes_etat, SUM(dropped_by_watermark) AS ignorees_watermark FROM stream_metrics WHERE query_name <> 'measurements_e2e' GROUP BY query_name ORDER BY query_name"
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": true
+     }
+    },
+    "overrides": []
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ }
+}

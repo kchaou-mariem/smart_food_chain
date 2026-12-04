@@ -1,0 +1,5 @@
+shipment_id,vehicle_id,product_id,departure_ts,destination
+SH-001,TRK-01,P01,2026-11-25 06:00:00,Sfax
+SH-002,TRK-02,P02,2026-11-25 06:30:00,Tunis
+SH-003,TRK-03,P05,2026-11-25 07:00:00,Sousse
+SH-004,TRK-04,P03,2026-11-25 07:30:00,Gabes

@@ -1,0 +1,195 @@
+# Smart Food Chain - plateforme temps réel (Kafka -> Spark -> PostgreSQL -> Grafana)
+# Lancement : docker compose up -d --build
+name: smartfoodchain
+
+x-spark-common: &spark-common
+  build:
+    context: ./spark
+  image: smartfoodchain-spark:1.0
+  env_file: .env
+  user: "0:0"            # root : évite les problèmes de droits sur volumes / bind mounts Windows (usage local)
+  environment:
+    TZ: UTC
+    PYSPARK_PYTHON: python3
+    PYTHONPATH: /app
+    SPARK_DAEMON_MEMORY: 512m
+    ALERT_SINK: ${ALERT_SINK:-kafka}
+
+services:
+  # ------------------------------------------------------------------ Kafka (KRaft, sans ZooKeeper)
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: sfc-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_RETENTION_HOURS: 24
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 20s
+
+  kafka-init:
+    image: apache/kafka:3.8.0
+    container_name: sfc-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        K=/opt/kafka/bin/kafka-topics.sh
+        $$K --bootstrap-server kafka:9092 --create --if-not-exists --topic temperature --partitions 3 --replication-factor 1
+        $$K --bootstrap-server kafka:9092 --create --if-not-exists --topic gps --partitions 1 --replication-factor 1
+        $$K --bootstrap-server kafka:9092 --create --if-not-exists --topic weather --partitions 1 --replication-factor 1
+        $$K --bootstrap-server kafka:9092 --create --if-not-exists --topic alerts --partitions 3 --replication-factor 1
+        $$K --bootstrap-server kafka:9092 --list
+    restart: "no"
+
+  # ------------------------------------------------------------------ PostgreSQL
+  postgres:
+    image: postgres:16.4
+    container_name: sfc-postgres
+    env_file: .env
+    environment:
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./data/ref:/ref:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # ------------------------------------------------------------------ Spark (master + 1 worker + driver)
+  spark-master:
+    <<: *spark-common
+    container_name: sfc-spark-master
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master", "--port", "7077", "--webui-port", "8080"]
+    ports:
+      - "8080:8080"
+
+  spark-worker:
+    <<: *spark-common
+    container_name: sfc-spark-worker
+    depends_on:
+      - spark-master
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077", "--cores", "2", "--memory", "2g", "--webui-port", "8081"]
+    volumes:
+      - ./spark/app:/app:ro
+      - ./landing:/landing
+      - spark_checkpoints:/checkpoints
+    ports:
+      - "8081:8081"
+
+  spark-app:
+    <<: *spark-common
+    container_name: sfc-spark-app
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      spark-worker:
+        condition: service_started
+    volumes:
+      - ./spark/app:/app:ro
+      - ./data/ref:/data/ref:ro
+      - ./landing:/landing
+      - spark_checkpoints:/checkpoints
+    ports:
+      - "4040:4040"
+    restart: on-failure          # démontre la reprise depuis le checkpoint après un crash
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - spark://spark-master:7077
+      - --driver-memory
+      - 1g
+      - --executor-memory
+      - 1g
+      - --total-executor-cores
+      - "2"
+      - --conf
+      - spark.driver.host=spark-app
+      - --conf
+      - spark.driver.bindAddress=0.0.0.0
+      - --conf
+      - spark.driver.port=7078
+      - --conf
+      - spark.blockManager.port=7079
+      - --conf
+      - spark.sql.shuffle.partitions=4
+      - --conf
+      - spark.sql.session.timeZone=UTC
+      - --conf
+      - spark.ui.port=4040
+      - /app/main.py
+
+  # ------------------------------------------------------------------ Producteurs Python
+  producers:
+    build:
+      context: ./producers
+    image: smartfoodchain-producers:1.0
+    container_name: sfc-producers
+    env_file: .env
+    environment:
+      TZ: UTC
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./data/ref:/data/ref:ro
+      - ./landing:/landing
+      - producer_control:/control
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------ Grafana
+  grafana:
+    image: grafana/grafana-oss:11.2.0
+    container_name: sfc-grafana
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/smart_food_chain.json
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  kafka_data:
+  postgres_data:
+  grafana_data:
+  spark_checkpoints:
+  producer_control:

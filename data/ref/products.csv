@@ -1,0 +1,6 @@
+product_id,product_name,t_min,t_max,tolerance_min
+P01,Lait,2,6,30
+P02,Viande,-2,4,20
+P03,Poisson,-1,2,15
+P04,Fruits,4,10,60
+P05,Vaccins,2,8,10

@@ -1,0 +1,5 @@
+vehicle_id,vehicle_type,home_city,origin_lat,origin_lon,dest_city,dest_lat,dest_lon
+TRK-01,TRUCK,Tunis,36.8065,10.1815,Sfax,34.7406,10.7603
+TRK-02,TRUCK,Sousse,35.8256,10.6084,Tunis,36.8065,10.1815
+TRK-03,TRUCK,Bizerte,37.2744,9.8739,Sousse,35.8256,10.6084
+TRK-04,TRUCK,Sfax,34.7406,10.7603,Gabes,33.8815,10.0982
