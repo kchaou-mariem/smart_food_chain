@@ -17,6 +17,47 @@
  "editable": true,
  "panels": [
   {
+   "id": 11,
+   "type": "table",
+   "title": "Anomalies en cours (détection précoce)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "pg"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "pg"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT vehicle_id, shipment_id, product_name AS produit, anomalie, severity AS gravite, temperature, t_min, t_max, door_open AS porte_ouverte, debut_anomalie, duree_sec, last_seen FROM v_current_anomalies ORDER BY duree_sec DESC"
+    }
+   ],
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "filterable": true
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
    "id": 1,
    "type": "table",
    "title": "État des véhicules (niveau le plus élevé retenu)",
@@ -26,7 +67,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 0,
+    "y": 5,
     "w": 12,
     "h": 7
    },
@@ -122,7 +163,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 0,
+    "y": 5,
     "w": 12,
     "h": 7
    },
@@ -231,7 +272,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 7,
+    "y": 12,
     "w": 24,
     "h": 8
    },
@@ -282,7 +323,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 15,
+    "y": 20,
     "w": 12,
     "h": 8
    },
@@ -378,7 +419,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 15,
+    "y": 20,
     "w": 12,
     "h": 8
    },
@@ -474,7 +515,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 23,
+    "y": 28,
     "w": 12,
     "h": 8
    },
@@ -525,7 +566,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 23,
+    "y": 28,
     "w": 12,
     "h": 8
    },
@@ -675,7 +716,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 31,
+    "y": 36,
     "w": 12,
     "h": 8
    },
@@ -726,7 +767,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 31,
+    "y": 36,
     "w": 12,
     "h": 8
    },
@@ -788,7 +829,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 39,
+    "y": 44,
     "w": 24,
     "h": 6
    },

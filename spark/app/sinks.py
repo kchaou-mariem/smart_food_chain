@@ -21,7 +21,7 @@ def _parse_ts(s):
         return None
 
 
-def write_measurements(df, batch_id):
+def write_measurements(df, batch_id):# ecrit les mesures de température et d'ouverture de porte dans la table measurements de PostgreSQL, et enregistre les métriques du flux dans stream_metrics.
     data = []
     latency_total = 0.0
     now = _now()
@@ -37,7 +37,7 @@ def write_measurements(df, batch_id):
                [(now, "measurements_e2e", batch_id, len(data), lat)])
 
 
-def write_windows(df, batch_id):
+def write_windows(df, batch_id): # ecrit les statistiques de température par fenêtre de temps dans la table window_stats de PostgreSQL.
     data = [(r.vehicle_id, r.window.start, r.window.end, r.avg_temp, r.min_temp, r.max_temp, r.n)
             for r in df.toLocalIterator()]
     upsert("INSERT INTO window_stats (vehicle_id,window_start,window_end,avg_temp,min_temp,max_temp,n_readings) "
@@ -46,7 +46,7 @@ def write_windows(df, batch_id):
            "n_readings=EXCLUDED.n_readings", data)
 
 
-def write_alerts(df, batch_id, output_name):
+def write_alerts(df, batch_id, output_name): # ecrit les alertes dans la table alerts de PostgreSQL, dans un fichier Parquet et dans le topic Kafka alerts.
     rows_by_id = {}
     for row in df.toLocalIterator():
         previous = rows_by_id.get(row.alert_id)
@@ -84,7 +84,7 @@ def write_alerts(df, batch_id, output_name):
      .save())
 
 
-def write_gps_weather(df, batch_id):
+def write_gps_weather(df, batch_id): # ecrit les positions GPS et les observations météo dans les tables gps_positions et weather_obs de PostgreSQL.
     gps, wx = [], []
     for r in df.toLocalIterator():
         try:

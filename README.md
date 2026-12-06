@@ -57,6 +57,11 @@ Si PostgreSQL contient déjà un ancien schéma, appliquez la migration avant de
 ```powershell
 docker compose exec -T postgres psql -U sfc -d smartfoodchain -f /docker-entrypoint-initdb.d/02_session_migration.sql
 ```
+Pour une base existante, appliquez aussi la vue d'alerte précoce :
+```powershell
+docker compose exec -T postgres psql -U sfc -d smartfoodchain -f /docker-entrypoint-initdb.d/03_early_alerts.sql
+```
+La vue `v_current_anomalies` expose les anomalies récentes dès la réception des mesures; le panneau Grafana dédié se rafraîchit toutes les 5 secondes. Les alertes définitives de session restent inchangées et sont toujours publiées après fermeture de la session.
 La première construction télécharge les images (Kafka, Spark, PostgreSQL, Grafana) : 5 à 15 minutes. Ensuite :
 ```powershell
 docker compose ps                  # tous les services doivent être "running" (kafka-init : "exited 0", normal)
@@ -82,6 +87,7 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-s
 
 # b) Données dans PostgreSQL
 docker compose exec postgres psql -U sfc -d smartfoodchain -c "SELECT * FROM v_vehicle_status;"
+docker compose exec postgres psql -U sfc -d smartfoodchain -c "SELECT * FROM v_current_anomalies ORDER BY duree_sec DESC;"
 docker compose exec postgres psql -U sfc -d smartfoodchain -c "SELECT count(*) FROM measurements;"
 docker compose exec postgres psql -U sfc -d smartfoodchain -c "SELECT severity, vehicle_id, event_type, status, details FROM alerts ORDER BY updated_at DESC LIMIT 10;"
 
