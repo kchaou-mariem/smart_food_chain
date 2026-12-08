@@ -12,7 +12,7 @@ API (Open-Meteo, OSRM) sont faits **en local** et que Databricks ingère des fic
    (format « source » Databricks reconnu). Placez-les dans un dossier `smartfoodchain`.
 
 ## Étape 2 — Partie 1 : Unity Catalog (notebook `00_setup_unity_catalog`)
-* Widget `catalog` = `tp_decisionnel_dbx_groupe_XX` (remplacer XX, ex. `_groupe_03`).
+* Widget `catalog` = `tp_decisionnel_dbx_Groupe_02` (remplacer XX, ex. `_groupe_03`).
 * Crée le catalogue, les schémas `bronze`, `silver`, `gold` et le Volume `bronze.raw_landing`.
 * Si `CREATE CATALOG` est refusé : créer le catalogue dans l'interface (*Catalog > + > Add a catalog*), relancer.
 * **Capture d'écran 1** : arborescence Unity Catalog (Catalog Explorer).
@@ -41,7 +41,7 @@ Si Auto Loader pose problème sur votre compute : widget `use_autoloader = false
 Contrôles utiles : `SELECT * FROM <catalogue>.silver.dq_report` et `SELECT count(*) FROM <catalogue>.gold.fact_temperature_minute`.
 
 ## Étape 6 — Partie 5 : Workflow
-*Jobs & Pipelines* > *Create job* — nom **`Workflow_SmartFoodChain_ETL_Groupe_XX`** :
+*Jobs & Pipelines* > *Create job* — nom **`Workflow_SmartFoodChain_ETL_Groupe_02`** :
 1. Tâche `Ingestion_Bronze` → notebook 01 (paramètres `catalog`, `batch_id = {{job.run_id}}`)
 2. Tâche `Transformation_Silver` → notebook 02, *Depends on* `Ingestion_Bronze`
 3. Tâche `Aggregation_Gold` → notebook 03, *Depends on* `Transformation_Silver`

@@ -1,28 +1,60 @@
 {
-  "name": "Workflow_SmartFoodChain_ETL_Groupe_XX",
-  "email_notifications": { "on_failure": ["VOTRE_EMAIL@exemple.com"] },
-  "schedule": { "quartz_cron_expression": "0 0 0 * * ?", "timezone_id": "UTC", "pause_status": "UNPAUSED" },
+  "name": "Workflow_SmartFoodChain_ETL_Groupe_02",
+  "email_notifications": {
+    "on_failure": [
+      "VOTRE_EMAIL@exemple.com"
+    ]
+  },
+  "schedule": {
+    "quartz_cron_expression": "0 0 0 * * ?",
+    "timezone_id": "UTC",
+    "pause_status": "UNPAUSED"
+  },
   "max_concurrent_runs": 1,
   "parameters": [
-    { "name": "catalog", "default": "tp_decisionnel_dbx_groupe_XX" }
+    {
+      "name": "catalog",
+      "default": "tp_decisionnel_dbx_Groupe_02"
+    }
   ],
   "tasks": [
     {
       "task_key": "Ingestion_Bronze",
-      "notebook_task": { "notebook_path": "/Workspace/Users/VOTRE_EMAIL@exemple.com/smartfoodchain/01_ingestion_bronze",
-                         "base_parameters": { "catalog": "{{job.parameters.catalog}}", "batch_id": "{{job.run_id}}" } }
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/VOTRE_EMAIL@exemple.com/smartfoodchain/01_ingestion_bronze",
+        "base_parameters": {
+          "catalog": "{{job.parameters.catalog}}",
+          "batch_id": "{{job.run_id}}"
+        }
+      }
     },
     {
       "task_key": "Transformation_Silver",
-      "depends_on": [ { "task_key": "Ingestion_Bronze" } ],
-      "notebook_task": { "notebook_path": "/Workspace/Users/VOTRE_EMAIL@exemple.com/smartfoodchain/02_transformation_silver",
-                         "base_parameters": { "catalog": "{{job.parameters.catalog}}" } }
+      "depends_on": [
+        {
+          "task_key": "Ingestion_Bronze"
+        }
+      ],
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/VOTRE_EMAIL@exemple.com/smartfoodchain/02_transformation_silver",
+        "base_parameters": {
+          "catalog": "{{job.parameters.catalog}}"
+        }
+      }
     },
     {
       "task_key": "Aggregation_Gold",
-      "depends_on": [ { "task_key": "Transformation_Silver" } ],
-      "notebook_task": { "notebook_path": "/Workspace/Users/VOTRE_EMAIL@exemple.com/smartfoodchain/03_aggregation_gold",
-                         "base_parameters": { "catalog": "{{job.parameters.catalog}}" } }
+      "depends_on": [
+        {
+          "task_key": "Transformation_Silver"
+        }
+      ],
+      "notebook_task": {
+        "notebook_path": "/Workspace/Users/VOTRE_EMAIL@exemple.com/smartfoodchain/03_aggregation_gold",
+        "base_parameters": {
+          "catalog": "{{job.parameters.catalog}}"
+        }
+      }
     }
   ]
 }

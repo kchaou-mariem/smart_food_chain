@@ -141,7 +141,7 @@ copy tools\databricks.env.example tools\databricks.env     # puis renseigner HOS
 python tools\upload_to_databricks.py
 ```
 Puis dans Databricks : notebook `00_setup_unity_catalog` (avant l'upload, pour créer le Volume), notebooks 01 → 03,
-Workflow `Workflow_SmartFoodChain_ETL_Groupe_XX`, dashboard SQL.
+Workflow `Workflow_SmartFoodChain_ETL_Groupe_02`, dashboard SQL.
 
 ## 7. Arrêt et réinitialisation
 

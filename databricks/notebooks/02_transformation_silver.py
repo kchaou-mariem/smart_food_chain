@@ -15,7 +15,7 @@
 from pyspark.sql import functions as F
 from pyspark.sql.window import Window
 
-dbutils.widgets.text("catalog", "tp_decisionnel_dbx_groupe_XX")
+dbutils.widgets.text("catalog", "tp_decisionnel_dbx_Groupe_02")
 CATALOG = dbutils.widgets.get("catalog")
 B, S = f"{CATALOG}.bronze", f"{CATALOG}.silver"
 try:

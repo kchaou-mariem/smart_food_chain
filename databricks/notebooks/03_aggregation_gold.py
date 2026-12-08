@@ -19,6 +19,25 @@ def save(df, name):
     print(f"{G}.{name}: {spark.table(f'{G}.{name}').count()} lignes")
 
 # COMMAND ----------
+# Relations : on retire d'abord les anciennes contraintes (faits puis dimensions) pour pouvoir réécrire les tables
+FACTS = {"fact_temperature_minute": ["fk_vehicle", "fk_product", "fk_shipment", "fk_date", "pk_fact_temperature_minute"],
+         "fact_alert": ["fk_alert_vehicle", "fk_alert_shipment", "fk_alert_severity", "fk_alert_date", "pk_fact_alert"]}
+DIMS = {"dim_vehicle": "pk_dim_vehicle", "dim_product": "pk_dim_product", "dim_shipment": "pk_dim_shipment",
+        "dim_date": "pk_dim_date", "dim_severity": "pk_dim_severity"}
+
+def sql_try(stmt):
+    try:
+        spark.sql(stmt)
+    except Exception as e:
+        print("ignoré :", stmt[:70], "->", str(e)[:90])
+
+for t, names in FACTS.items():
+    for n in names:
+        sql_try(f"ALTER TABLE {G}.{t} DROP CONSTRAINT IF EXISTS {n}")
+for t, n in DIMS.items():
+    sql_try(f"ALTER TABLE {G}.{t} DROP CONSTRAINT IF EXISTS {n} CASCADE")
+
+# COMMAND ----------
 # Dimensions
 save(spark.table(f"{S}.vehicle"), "dim_vehicle")
 save(spark.table(f"{S}.product"), "dim_product")
@@ -64,6 +83,37 @@ risk = (spark.table(f"{G}.fact_temperature_minute").groupBy("shipment_id", "vehi
 save(risk, "agg_shipment_risk")
 
 # COMMAND ----------
+# MAGIC %md
+# MAGIC ## Relations du schéma en étoile
+# MAGIC Clés primaires et étrangères **informatives** de Unity Catalog (non imposées, mais visibles dans *Catalog Explorer > Relationships* et reconnues par Power BI).
+
+# COMMAND ----------
+def add_pk(table, cols):
+    for c in cols:
+        sql_try(f"ALTER TABLE {G}.{table} ALTER COLUMN {c} SET NOT NULL")
+    sql_try(f"ALTER TABLE {G}.{table} ADD CONSTRAINT pk_{table} PRIMARY KEY ({', '.join(cols)})")
+
+def add_fk(table, name, col, dim, dim_col):
+    sql_try(f"ALTER TABLE {G}.{table} ADD CONSTRAINT {name} FOREIGN KEY ({col}) REFERENCES {G}.{dim}({dim_col})")
+
+for dim, col in (("dim_vehicle", "vehicle_id"), ("dim_product", "product_id"), ("dim_shipment", "shipment_id"),
+                 ("dim_date", "date_key"), ("dim_severity", "severity_level")):
+    add_pk(dim, [col])
+
+add_pk("fact_temperature_minute", ["vehicle_id", "minute_ts"])
+add_fk("fact_temperature_minute", "fk_vehicle", "vehicle_id", "dim_vehicle", "vehicle_id")
+add_fk("fact_temperature_minute", "fk_product", "product_id", "dim_product", "product_id")
+add_fk("fact_temperature_minute", "fk_shipment", "shipment_id", "dim_shipment", "shipment_id")
+add_fk("fact_temperature_minute", "fk_date", "date_key", "dim_date", "date_key")
+
+if spark.catalog.tableExists(f"{G}.fact_alert"):
+    add_pk("fact_alert", ["alert_id"])
+    add_fk("fact_alert", "fk_alert_vehicle", "vehicle_id", "dim_vehicle", "vehicle_id")
+    add_fk("fact_alert", "fk_alert_shipment", "shipment_id", "dim_shipment", "shipment_id")
+    add_fk("fact_alert", "fk_alert_severity", "severity_level", "dim_severity", "severity_level")
+    add_fk("fact_alert", "fk_alert_date", "date_key", "dim_date", "date_key")
+
+# COMMAND ----------
 # Vues pour le dashboard
 spark.sql(f"""CREATE OR REPLACE VIEW {G}.v_kpi_vehicle_day AS
 SELECT f.date_key, f.vehicle_id, v.vehicle_type, p.product_name,
@@ -82,6 +132,14 @@ for t, cols in (("fact_temperature_minute", "vehicle_id, minute_ts"), ("fact_ale
         print("OPTIMIZE ok :", t)
     except Exception as e:
         print("OPTIMIZE ignoré pour", t, ":", str(e)[:100])
+
+# Statistiques pour l'optimiseur (best effort)
+for t in ("fact_temperature_minute", "fact_alert", "dim_vehicle", "dim_product", "dim_shipment", "dim_date"):
+    sql_try(f"ANALYZE TABLE {G}.{t} COMPUTE STATISTICS FOR ALL COLUMNS")
+
+# Contrôle de l'exigence : fait >= 1 000 lignes et >= 2 dimensions
+n_fact = spark.table(f"{G}.fact_temperature_minute").count()
+print("fact_temperature_minute :", n_fact, "lignes ->", "OK" if n_fact >= 1000 else "INSUFFISANT (générer plus d'historique)")
 
 # COMMAND ----------
 display(spark.sql(f"SELECT * FROM {G}.v_kpi_vehicle_day ORDER BY date_key DESC, vehicle_id LIMIT 20"))

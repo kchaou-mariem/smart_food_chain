@@ -18,7 +18,7 @@
 from datetime import datetime
 from pyspark.sql import functions as F
 
-dbutils.widgets.text("catalog", "tp_decisionnel_dbx_groupe_XX")
+dbutils.widgets.text("catalog", "tp_decisionnel_db_groupe_02")
 dbutils.widgets.text("batch_id", "")
 dbutils.widgets.dropdown("use_autoloader", "true", ["true", "false"])
 CATALOG = dbutils.widgets.get("catalog")

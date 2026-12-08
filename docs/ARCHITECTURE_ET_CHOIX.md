@@ -24,7 +24,7 @@
 | Exigence | Réalisation |
 |---|---|
 | Databricks, Delta Lake, Medallion | Notebooks 01/02/03 (`databricks/notebooks`) |
-| Catalogue `tp_decisionnel_dbx_groupe_XX`, schémas bronze/silver/gold, Volume `raw_landing`, SQL Warehouse | Notebook `00_setup_unity_catalog` + guide |
+| Catalogue `tp_decisionnel_dbx_Groupe_02`, schémas bronze/silver/gold, Volume `raw_landing`, SQL Warehouse | Notebook `00_setup_unity_catalog` + guide |
 | 3 sources dont 1 avec problèmes de qualité | **Principale** : capteurs (doublons, casse, nulls, dates invalides, °F) · **API** : Open-Meteo · **CSV** : produits/véhicules/expéditions (+ GPS/OSRM, alertes) |
 | Fait ≥ 1 000 lignes + ≥ 2 dimensions | `fact_temperature_minute` (≈ 7 000 lignes par jour d'historique) + 5 dimensions |
 | Colonnes techniques | `_ingestion_date`, `_source_file`/`_source_api`, `_batch_id` |
